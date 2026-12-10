@@ -364,3 +364,9 @@
     border-bottom: 0;
   }
 }
+.assurance-review { display: grid; gap: .8rem; }
+.assurance-review fieldset { min-width: 0; margin: 0; border: 1px solid var(--panel-glass-divider); border-radius: .5rem; }
+.assurance-clause { display: flex; align-items: baseline; gap: .5rem; padding-block: .45rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assurance-clause small { display: block; margin-bottom: .2rem; }
+.assurance-review textarea, .assurance-review select { display: block; box-sizing: border-box; width: 100%; margin-top: .25rem; padding: .5rem; font: inherit; }
+.assurance-review textarea { resize: vertical; }

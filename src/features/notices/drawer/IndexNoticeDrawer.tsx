@@ -23,6 +23,7 @@ import {
   regionLabel,
 } from '../indexRows';
 import { SaveNoticeButton } from '../SaveNoticeButton';
+import { AssuranceReview } from './AssuranceReview';
 import './indexNoticeDrawer.css';
 
 interface IndexNoticeDrawerProps {
@@ -265,6 +266,9 @@ export function IndexNoticeDrawer({ seed, onClose }: IndexNoticeDrawerProps) {
             </ul>
           </section>
         ) : null}
+        {item.category === '사전규격' && (item.source ?? 'G2B').toUpperCase() === 'G2B' && (
+          <AssuranceReview key={item.id} id={item.id} title={title} files={attachments} updatedAt={item.updatedAt} />
+        )}
       </div>
 
       {item.sourceUrl ? (

@@ -3,7 +3,9 @@
  *
  * AI 가격 계산과 편집 가격표는 폐기했다. 저장 당시의 공고 정보와 요약만 보여 준다.
  */
+import { useState } from 'react';
 import { useDeleteSavedNotice, useSavedNotices, type SavedNoticeRow } from '@/api';
+import { IndexNoticeDrawer } from '@/features/notices/drawer/IndexNoticeDrawer';
 import { FieldSet } from '@/components/common/FieldSet';
 import { PanelNotice } from '@/components/feedback/Spinner';
 import { Markdown } from '@/components/markdown/Markdown';
@@ -34,6 +36,7 @@ interface SavedCardProps {
 }
 
 function SavedCard({ row, onDelete, deleting }: SavedCardProps) {
+  const [reviewOpen, setReviewOpen] = useState(false);
   return (
     <article className="saved-card">
       <div className="saved-card-head">
@@ -65,6 +68,12 @@ function SavedCard({ row, onDelete, deleting }: SavedCardProps) {
       </div>
 
       <div className="saved-meta">저장 {savedAtText(row.updated_at)}</div>
+      {/^R\d{2}BD\d+$/.test(row.bid_ntce_no) && (
+        <button type="button" onClick={() => setReviewOpen(true)}>사전규격 검토 열기</button>
+      )}
+      {reviewOpen && <IndexNoticeDrawer seed={{
+        id: row.bid_ntce_no, source: 'G2B', noticeName: row.title, category: '사전규격',
+      }} onClose={() => setReviewOpen(false)} />}
     </article>
   );
 }
