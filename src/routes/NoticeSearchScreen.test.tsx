@@ -199,6 +199,27 @@ beforeEach(() => {
 });
 
 describe('NoticeSearchScreen', () => {
+  it('집계를 기다리지 않고 목록과 다음 페이지를 보여주며 정확한 건수가 도착하면 갱신한다', async () => {
+    let finishCount!: (value: { totalCount: number; pending: boolean }) => void;
+    const countResult = new Promise<{ totalCount: number; pending: boolean }>((resolve) => { finishCount = resolve; });
+    get.mockImplementation((url: string) => {
+      if (url.startsWith('/api/search/notices/count?')) return countResult;
+      if (url.startsWith('/api/search/notices?')) {
+        return Promise.resolve({ items: [DELEGATED], pageNo: 1, numOfRows: 20, hasMore: true });
+      }
+      return respond(url);
+    });
+    renderScreen();
+    await screen.findByText('2026년 노트북 및 모니터 구매');
+    expect(screen.getByText('건수 확인 중')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다음 페이지' })).toBeEnabled();
+    expect(screen.queryByText('0 / 1 페이지')).not.toBeInTheDocument();
+    finishCount({ pending: false, totalCount: 141 });
+    await waitFor(() => expect(screen.queryByText('건수 확인 중')).not.toBeInTheDocument());
+    expect(screen.getByText('141')).toBeInTheDocument();
+    expect(screen.getByText('1 / 8 페이지')).toBeInTheDocument();
+  });
+
   it('색인 검색 엔드포인트를 부른다 — 팬아웃 API 가 아니다', async () => {
     renderScreen();
     await screen.findByText('2026년 노트북 및 모니터 구매');

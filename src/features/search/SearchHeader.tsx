@@ -209,7 +209,7 @@ export function SearchHeader() {
             <>
               <TagInput
                 kind="and"
-                badgeLabel="모두 포함"
+                badgeLabel="AND"
                 placeholder={andPlaceholder(mode)}
                 values={criteria.andTerms}
                 onChange={(andTerms) => setCriteria({ andTerms })}
@@ -217,7 +217,7 @@ export function SearchHeader() {
               />
               <TagInput
                 kind="or"
-                badgeLabel="하나 이상"
+                badgeLabel="OR"
                 placeholder="키워드 입력 후 Enter — 하나라도 포함되면 검색"
                 values={criteria.orTerms}
                 onChange={(orTerms) => setCriteria({ orTerms })}
@@ -231,7 +231,7 @@ export function SearchHeader() {
               />
               <TagInput
                 kind="not"
-                badgeLabel="제외"
+                badgeLabel="NOT"
                 placeholder="키워드 입력 후 Enter — 포함된 항목 제외"
                 values={criteria.notTerms}
                 onChange={(notTerms) => setCriteria({ notTerms })}

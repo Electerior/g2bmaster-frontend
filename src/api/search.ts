@@ -275,7 +275,9 @@ export interface NoticeAttachmentSearchMeta {
   indexedNotices?: number;
 }
 
-export type NoticeSearchResponse = PageEnvelope<NoticeIndexItem> & {
+export type NoticeSearchResponse = Omit<PageEnvelope<NoticeIndexItem>, 'totalCount'> & {
+  totalCount?: number | null;
+  hasMore?: boolean;
   meta?: { attachmentSearch?: NoticeAttachmentSearchMeta };
 };
 
@@ -286,6 +288,7 @@ export interface NoticeFacetBucket {
 
 /** 같은 조건에서 각 분류가 몇 건인지. 필터 칩에 건수를 붙이는 데 쓴다. */
 export interface NoticeFacets {
+  pending?: boolean;
   category?: NoticeFacetBucket[];
   division?: NoticeFacetBucket[];
   region?: NoticeFacetBucket[];
@@ -319,6 +322,8 @@ export interface NoticeIndexSummaryRow {
 }
 
 export interface NoticeIndexStatus {
+  pending?: boolean;
+  attachmentSearch?: Pick<NoticeAttachmentSearchMeta, 'indexedNotices' | 'totalNotices'>;
   sources?: NoticeSyncState[];
   summary?: NoticeIndexSummaryRow[];
   knownSources?: string[];
@@ -330,16 +335,16 @@ function qs(query: NoticeIndexQuery): string {
   return toSearchParams(query as Record<string, QueryValue>).toString();
 }
 
-export function fetchNoticeSearch(query: NoticeIndexQuery): Promise<NoticeSearchResponse> {
-  return get<NoticeSearchResponse>(`/api/search/notices?${qs(query)}`);
+export function fetchNoticeSearch(query: NoticeIndexQuery, fast = false): Promise<NoticeSearchResponse> {
+  return get<NoticeSearchResponse>(`/api/search/notices?${qs(query)}${fast ? '&fast=true' : ''}`);
 }
 
-export function fetchNoticeFacets(query: NoticeIndexQuery): Promise<NoticeFacets> {
-  return get<NoticeFacets>(`/api/search/notices/facets?${qs(query)}`);
+export function fetchNoticeFacets(query: NoticeIndexQuery, axis?: string): Promise<NoticeFacets> {
+  return get<NoticeFacets>(`/api/search/notices/facets?${qs(query)}&async=true${axis ? `&axis=${axis}` : ''}`);
 }
 
 export function fetchNoticeIndexStatus(): Promise<NoticeIndexStatus> {
-  return get<NoticeIndexStatus>('/api/search/notices/status');
+  return get<NoticeIndexStatus>('/api/search/notices/status?async=true');
 }
 
 /** 상세 한 건. 색인에 없으면 404 + `{ error: '색인에 없는 공고입니다: …' }`. */
@@ -359,17 +364,17 @@ export function fetchNoticeDetail(
 
 export const noticeIndexKeys = {
   all: ['notice-index'] as const,
-  search: (q: NoticeIndexQuery) => ['notice-index', 'search', q] as const,
-  facets: (q: NoticeIndexQuery) => ['notice-index', 'facets', q] as const,
+  search: (q: NoticeIndexQuery, fast = false) => ['notice-index', 'search', q, fast] as const,
+  facets: (q: NoticeIndexQuery, axis?: string) => ['notice-index', 'facets', q, axis] as const,
   status: () => ['notice-index', 'status'] as const,
   detail: (id: string, source?: string | null) =>
     ['notice-index', 'detail', id, String(source ?? '').trim()] as const,
 };
 
-export function useNoticeIndexSearch(query: NoticeIndexQuery, options: { enabled?: boolean } = {}) {
+export function useNoticeIndexSearch(query: NoticeIndexQuery, options: { enabled?: boolean; fast?: boolean } = {}) {
   return useQuery({
-    queryKey: noticeIndexKeys.search(query),
-    queryFn: () => fetchNoticeSearch(query),
+    queryKey: noticeIndexKeys.search(query, options.fast),
+    queryFn: () => fetchNoticeSearch(query, options.fast),
     enabled: options.enabled ?? true,
   });
 }
@@ -378,21 +383,40 @@ export function useNoticeIndexSearch(query: NoticeIndexQuery, options: { enabled
  * 패싯은 목록과 **같은 조건**으로 부른다(페이지·정렬만 빼고). 조건이 갈라지면 화면이
  * "12건"이라 써 놓고 3건을 보여주게 된다 — 백엔드가 한 곳에서 WHERE 를 만드는 것과 같은 이유다.
  */
-export function useNoticeIndexFacets(query: NoticeIndexQuery, options: { enabled?: boolean } = {}) {
+export function useNoticeIndexFacets(query: NoticeIndexQuery, options: { enabled?: boolean; axis?: string } = {}) {
   return useQuery({
-    queryKey: noticeIndexKeys.facets(query),
-    queryFn: () => fetchNoticeFacets(query),
+    queryKey: noticeIndexKeys.facets(query, options.axis),
+    queryFn: () => fetchNoticeFacets(query, options.axis),
     enabled: options.enabled ?? true,
+    staleTime: 30_000,
+    refetchInterval: (query) => query.state.data?.pending ? 1_000 : false,
   });
 }
 
 /** 색인이 언제 것인지 화면에 적기 위한 것. 자주 바뀌지 않으므로 5분은 묵혀 둔다. */
-export function useNoticeIndexStatus() {
+export function useNoticeIndexStatus(enabled = true) {
   return useQuery({
     queryKey: noticeIndexKeys.status(),
     queryFn: fetchNoticeIndexStatus,
+    enabled,
     staleTime: 5 * 60_000,
     retry: false,
+    refetchInterval: (query) => query.state.data?.pending ? 1_000 : false,
+  });
+}
+
+/** Pagination and sorting share the exact aggregate for the same search conditions. */
+export function useNoticeTotalCount(query: NoticeIndexQuery, enabled: boolean) {
+  const { page: _page, perPage: _size, sort: _sort, dir: _dir, ...conditions } = query;
+  return useQuery({
+    queryKey: ['notice-index', 'count', conditions],
+    queryFn: () => get<{ pending?: boolean; totalCount?: number }>(
+      `/api/search/notices/count?${qs(conditions)}`,
+    ),
+    enabled,
+    staleTime: 30_000,
+    retry: false,
+    refetchInterval: (query) => query.state.data?.pending ? 1_000 : false,
   });
 }
 

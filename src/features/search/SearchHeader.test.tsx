@@ -35,11 +35,11 @@ function badgesAt(entry: string): string[] {
 
 describe('SearchHeader 조건 줄', () => {
   it('키워드 검색은 세 줄뿐이다 — 파일 내 행은 없다', () => {
-    expect(badgesAt('/notices?mode=keyword')).toEqual(['모두 포함', '하나 이상', '제외']);
+    expect(badgesAt('/notices?mode=keyword')).toEqual(['AND', 'OR', 'NOT']);
   });
 
   it('품목 검색도 같은 세 줄이다', () => {
-    expect(badgesAt('/notices?mode=item')).toEqual(['모두 포함', '하나 이상', '제외']);
+    expect(badgesAt('/notices?mode=item')).toEqual(['AND', 'OR', 'NOT']);
   });
 
   it('발주기관 검색은 기관 줄만 그린다', () => {
@@ -48,9 +48,9 @@ describe('SearchHeader 조건 줄', () => {
 
   it('옛 링크의 ?file= 조건이 남아 있어도 그 줄은 그리지 않는다', () => {
     expect(badgesAt('/notices?mode=keyword&file=제조사&simFile=true')).toEqual([
-      '모두 포함',
-      '하나 이상',
-      '제외',
+      'AND',
+      'OR',
+      'NOT',
     ]);
   });
 });

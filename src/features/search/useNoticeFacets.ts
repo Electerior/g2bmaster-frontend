@@ -36,24 +36,24 @@ const AXIS_VALUE: Record<FacetAxis, (criteria: SearchCriteria) => string> = {
   region: (criteria) => criteria.region,
 };
 
-function useAxisFacets(criteria: SearchCriteria, axis: FacetAxis): NoticeFacets | undefined {
-  const active = axis === 'state' || AXIS_VALUE[axis](criteria) !== '';
+function useAxisFacets(criteria: SearchCriteria, axis: FacetAxis, enabled: boolean): NoticeFacets | undefined {
+  const active = enabled && (axis === 'state' || AXIS_VALUE[axis](criteria) !== '');
   const query = useMemo(() => buildNoticeFacetQuery(criteria, axis), [criteria, axis]);
-  return useNoticeIndexFacets(query, { enabled: active }).data;
+  return useNoticeIndexFacets(query, { enabled: active, axis }).data;
 }
 
 /**
  * 네 축의 건수. 필터가 안 걸린 축은 목록과 같은 조건의 기본 응답에서 가져온다.
  * 상태 축은 취소 진입 건수를 위해 항상 별도 조회하고, 나머지는 좁힌 축의 수만큼만 늘어난다.
  */
-export function useNoticeFacetBars(criteria: SearchCriteria): NoticeFacets {
+export function useNoticeFacetBars(criteria: SearchCriteria, enabled = true): NoticeFacets {
   const baseQuery = useMemo(() => buildNoticeFacetQuery(criteria), [criteria]);
-  const base = useNoticeIndexFacets(baseQuery).data;
+  const base = useNoticeIndexFacets(baseQuery, { enabled }).data;
 
-  const category = useAxisFacets(criteria, 'category');
-  const division = useAxisFacets(criteria, 'division');
-  const state = useAxisFacets(criteria, 'state');
-  const region = useAxisFacets(criteria, 'region');
+  const category = useAxisFacets(criteria, 'category', enabled);
+  const division = useAxisFacets(criteria, 'division', enabled);
+  const state = useAxisFacets(criteria, 'state', enabled);
+  const region = useAxisFacets(criteria, 'region', enabled);
 
   return useMemo(
     () => ({
@@ -82,7 +82,7 @@ export function useNoticeFacetBars(criteria: SearchCriteria): NoticeFacets {
  * 단계를 고른 순간 '전체'가 그 단계의 건수로 줄어, 같은 줄에서 '입찰 4,000 / 전체 4,000'
  * 처럼 색인에 입찰밖에 없는 것처럼 읽힌다.
  */
-export function stageTotalOf(facets: NoticeFacets, fallback: number): number {
+export function stageTotalOf(facets: NoticeFacets, fallback: number | undefined): number | undefined {
   if (typeof facets.total === 'number') return facets.total;
   const buckets = facets.category;
   if (!buckets || buckets.length === 0) return fallback;

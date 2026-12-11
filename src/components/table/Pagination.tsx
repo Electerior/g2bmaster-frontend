@@ -10,6 +10,8 @@ const BLOCK_SIZE = 10;
 interface PaginationProps {
   page: number;
   totalPages: number;
+  totalPending?: boolean;
+  hasMore?: boolean;
   perPage: number;
   onPage: (page: number) => void;
   onPerPage: (perPage: number) => void;
@@ -20,6 +22,8 @@ interface PaginationProps {
 export function Pagination({
   page,
   totalPages,
+  totalPending = false,
+  hasMore = false,
   perPage,
   onPage,
   onPerPage,
@@ -33,7 +37,13 @@ export function Pagination({
 
   return (
     <nav className="pagination" aria-label="페이지 이동">
-      {totalPages > 1 ? (
+      {totalPending ? (
+        <>
+          <button type="button" disabled={page === 1} onClick={() => onPage(page - 1)} aria-label="이전 페이지">&#8249;</button>
+          <button type="button" className="active" aria-current="page">{page}</button>
+          <button type="button" disabled={!hasMore} onClick={() => onPage(page + 1)} aria-label="다음 페이지">&#8250;</button>
+        </>
+      ) : totalPages > 1 ? (
         <>
           <button
             type="button"

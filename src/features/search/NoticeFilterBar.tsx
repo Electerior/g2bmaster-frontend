@@ -34,6 +34,7 @@ interface ChipRowProps<T extends string> {
   label: string;
   values: readonly T[];
   counts: Map<string, number>;
+  loaded: boolean;
   active: string;
   /** 빈 문자열은 '전체'(= 이 축으로는 안 좁힘). */
   onPick: (value: T | '') => void;
@@ -45,6 +46,7 @@ function ChipRow<T extends string>({
   label,
   values,
   counts,
+  loaded,
   active,
   onPick,
   total,
@@ -61,10 +63,10 @@ function ChipRow<T extends string>({
         {total != null ? <em className="chip-count">{total.toLocaleString()}</em> : null}
       </button>
       {values.map((value) => {
-        const count = counts.get(value);
+        const count = counts.get(value) ?? (loaded ? 0 : undefined);
         const classes = ['type-filter-btn'];
         if (active === value) classes.push('active');
-        if (count === undefined || count === 0) classes.push('empty');
+        if (count === 0) classes.push('empty');
         return (
           <button
             key={value}
@@ -73,7 +75,7 @@ function ChipRow<T extends string>({
             onClick={() => onPick(active === value ? '' : value)}
           >
             {value}
-            <em className="chip-count">{(count ?? 0).toLocaleString()}</em>
+            <em className="chip-count">{count == null ? '…' : count.toLocaleString()}</em>
           </button>
         );
       })}
@@ -97,7 +99,7 @@ interface NoticeFilterBarProps {
   values: NoticeFilterValues;
   facets: NoticeFacets | undefined;
   /** 단계로는 안 좁혔을 때의 건수(나머지 조건은 그대로). 단계 '전체' 칩에 쓴다. */
-  totalCount: number;
+  totalCount?: number;
   onChange: (patch: Partial<NoticeFilterValues>) => void;
 }
 
@@ -138,6 +140,7 @@ export function NoticeFilterBar({ values, facets, totalCount, onChange }: Notice
         label="단계"
         values={NOTICE_CATEGORIES}
         counts={countsOf(facets?.category)}
+        loaded={facets?.category !== undefined}
         active={values.category}
         total={totalCount}
         onPick={(category) => onChange({ category })}
@@ -146,6 +149,7 @@ export function NoticeFilterBar({ values, facets, totalCount, onChange }: Notice
         label="구분"
         values={BUSINESS_DIVISIONS}
         counts={countsOf(facets?.division)}
+        loaded={facets?.division !== undefined}
         active={values.division}
         onPick={(division) => onChange({ division })}
       />
@@ -158,6 +162,7 @@ export function NoticeFilterBar({ values, facets, totalCount, onChange }: Notice
         label="상태"
         values={NOTICE_STATES}
         counts={countsOf(facets?.state)}
+        loaded={facets?.state !== undefined}
         active={values.noticeState}
         onPick={(noticeState) => onChange({ noticeState })}
       />

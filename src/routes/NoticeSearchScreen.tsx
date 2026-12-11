@@ -10,11 +10,12 @@
  * 대신 **색인이 언제 것인지**를 상태 줄에 적는다. 그것이 이 계통에서 사용자가 알아야 하는
  * 유일한 신선도 정보다.
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   useNoticeIndexSearch,
   useNoticeIndexStatus,
+  useNoticeTotalCount,
   type NoticeIndexItem,
 } from '@/api/search';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -67,6 +68,9 @@ function lastIndexedAt(rows: ReadonlyArray<{ last_indexed_at?: string | null }> 
 export function NoticeSearchScreen() {
   const { criteria, setCriteria, setPage } = useSearchCriteria();
   const [selected, setSelected] = useState<NoticeIndexItem | null>(null);
+  const [ready, setReady] = useState(false);
+  // Let the search header seed its initial date range before issuing the first requests.
+  useEffect(() => setReady(true), []);
   const columns = columnsFor('notice-search');
 
   // 제목만이 아니라 description · canonical · og:* 까지 이 한 줄이 세운다.
@@ -81,20 +85,23 @@ export function NoticeSearchScreen() {
     () => buildNoticeIndexQuery(criteria, { perPage: perPageChoice }),
     [criteria, perPageChoice],
   );
-  const search = useNoticeIndexSearch(query);
+  const search = useNoticeIndexSearch(query, { fast: true, enabled: ready });
   // 축마다 자기 필터를 뺀 건수 — 이유는 useNoticeFacets 주석 참고.
-  const facets = useNoticeFacetBars(criteria);
-  const status = useNoticeIndexStatus();
+  const facets = useNoticeFacetBars(criteria, ready && !!search.data);
+  const status = useNoticeIndexStatus(ready && !!search.data);
 
   const navigate = useNavigate();
   const location = useLocation();
 
   const data = search.data;
+  const count = useNoticeTotalCount(query, !!data && data.totalCount == null);
+  const totalCount = data?.totalCount ?? count.data?.totalCount;
   const items = data?.items ?? [];
   const attachmentSearch = data?.meta?.attachmentSearch;
+  const attachmentCoverage = status.data?.attachmentSearch ?? attachmentSearch;
   const sort = effectiveIndexSort(criteria);
   const perPage = data?.numOfRows || perPageChoice;
-  const totalPages = Math.max(1, Math.ceil((data?.totalCount ?? 0) / (perPage || 20)));
+  const totalPages = totalCount == null ? criteria.pageNo : Math.max(1, Math.ceil(totalCount / (perPage || 20)));
 
   const actions: IndexCellActions = {
     openDetail: setSelected,
@@ -148,11 +155,11 @@ export function NoticeSearchScreen() {
     notes.push(`첨부 검색 제외 낱말 ${attachmentSearch.skippedTerms.join(', ')}`);
   }
   if (
-    attachmentSearch?.indexedNotices != null &&
-    attachmentSearch.totalNotices != null
+    attachmentCoverage?.indexedNotices != null &&
+    attachmentCoverage.totalNotices != null
   ) {
     notes.push(
-      `첨부 색인 ${attachmentSearch.indexedNotices.toLocaleString()}/${attachmentSearch.totalNotices.toLocaleString()}건`,
+      `첨부 색인 ${attachmentCoverage.indexedNotices.toLocaleString()}/${attachmentCoverage.totalNotices.toLocaleString()}건`,
     );
   }
   /*
@@ -168,9 +175,10 @@ export function NoticeSearchScreen() {
     if (!data) return null;
     return (
       <StatusBar
-        total={data.totalCount}
+        total={totalCount}
         period={period}
-        page={{ current: criteria.pageNo, total: totalPages }}
+        page={totalCount == null ? undefined : { current: criteria.pageNo, total: totalPages }}
+        message={totalCount == null ? (count.error ? '건수를 확인하지 못했습니다.' : '건수 확인 중') : undefined}
         notes={notes}
       />
     );
@@ -197,7 +205,7 @@ export function NoticeSearchScreen() {
           <NoticeFilterBar
             values={filterValues}
             facets={facets}
-            totalCount={stageTotalOf(facets, data?.totalCount ?? 0)}
+            totalCount={stageTotalOf(facets, totalCount)}
             onChange={(patch) => {
               // division 만 이름이 다르다 — 나머지는 조건 필드와 이름이 같다.
               const { division, ...rest } = patch;
@@ -252,9 +260,7 @@ export function NoticeSearchScreen() {
           items.length === 0 && !search.isPending ? (
             <EmptyState>
               {/* 색인이 비어 있는 것과 조건이 좁은 것은 다른 문제다 — 구분해서 알린다. */}
-              {indexedAt
-                ? '검색 결과가 없습니다. 조건을 넓히거나 단계 필터를 풀어 보세요.'
-                : '색인이 아직 비어 있습니다. 백엔드 적재가 한 번 돌아야 결과가 보입니다.'}
+              검색 결과가 없습니다. 조건을 넓히거나 단계 필터를 풀어 보세요.
             </EmptyState>
           ) : null
         }
@@ -264,6 +270,8 @@ export function NoticeSearchScreen() {
         <Pagination
           page={criteria.pageNo}
           totalPages={totalPages}
+          totalPending={totalCount == null}
+          hasMore={data?.hasMore}
           perPage={perPageChoice}
           options={INDEX_PER_PAGE_OPTIONS}
           onPage={(next) => {
